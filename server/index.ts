@@ -31,19 +31,28 @@ export { base64urlToBytes };
 
 
 export default {
-	async fetch(request, env, ctx): Promise<Response> {
+	async fetch(request, env): Promise<Response> {
 		switch (request.method) {
 			case "GET": {
 				const url = new URL(request.url);
-				const slug = url.pathname.slice(1);
-				console.log("Slug " + slug);
-				if (slug.trim().length === 0)
-					return new Response("Slug missing");
-				const kvalue = await env.LINKS.get(slug);
-				if (kvalue === null) {
-					return new Response("Invalid slug: '" + slug + "'", { status: 404 });
+
+				switch (url.pathname) {
+					case "/api/list":
+						return new Response("Placeholder for links", { status: 200 });
+					default:
+						const slug = url.pathname.slice(1);
+
+						console.log("Slug " + slug);
+						if (slug.trim().length === 0)
+							return new Response("Slug missing", { status: 404 });
+						const kvalue = await env.LINKS.get(slug);
+						if (kvalue === null) {
+							return new Response("Invalid slug: '" + slug + "'", { status: 404 });
+						}
+							return new Response(null, { status: 302, headers: { Location: kvalue } });
 				}
-					return new Response(null, { status: 302, headers: { Location: kvalue } });
+
+
 			}
 			case "POST": {
 				const timestampHeader = request.headers.get("x-timestamp");

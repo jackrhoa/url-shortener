@@ -20,22 +20,23 @@ const token = process.env.TOKEN ?? "";
 
 const command = positionals[0];
 
+
+const timestamp = Math.floor(Date.now() / 1000).toString();
+
+
 switch (command) {
 	case "add": {
 		if (positionals.length >= 3) {
 			const url = positionals[1];
 			const slug = positionals[2];
 
-			const timestamp = Math.floor(Date.now() / 1000).toString();
 			// signing using Ed25519
-			const { bodyText, headers } = await buildSignedRequest(url, slug, timestamp, privateKey, token);
+			const { requestUrl, init } = await buildSignedRequest(
+				baseUrl, "POST", "/api/add", { url: url, slug: slug },
+				timestamp, privateKey, token
+			);
 
-			const res = await fetch(`${baseUrl}/`, {
-				method: "POST",
-				headers,
-				body: bodyText
-			});
-
+			const res = await fetch(requestUrl, init);
 
 			if (!res.ok) {
 				console.error(`${res.status}: ${await res.text()}`);
@@ -43,8 +44,27 @@ switch (command) {
 			}
 			console.log("Successfully added url");
 		}
+		console.error("Format should be add <url> <slug>");
 		break;
 	}
+	case "list": {
+
+		const { requestUrl, init } = await buildSignedRequest(
+			baseUrl, "GET", "/api/list", undefined,
+			timestamp, privateKey, token
+		);
+
+		const res = await fetch(requestUrl, init);
+
+		if (!res.ok) {
+			console.error(`${res.status}: ${await res.text()}`);
+			process.exit(1);
+		}
+
+		console.log(await res.text());
+		break;
+	}
+
 	default: {
 		console.error(`Unknown command: ${command}`);
 		process.exit(1);
