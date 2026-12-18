@@ -1,9 +1,14 @@
-import { describe, it, expect } from "vitest";
-import { env, SELF } from "cloudflare:test";
+import { describe, it, expect, beforeAll } from "vitest";
+import { SELF } from "cloudflare:test";
+import { setupSigningKey, signedPost } from "./helpers";
+
+beforeAll(async () => {
+	await setupSigningKey();
+});
 
 describe("GET", () => {
 	it("302s to the stored url", async () => {
-		await env.LINKS.put("abc", "https://jackrhoa.com");
+		await signedPost({ url: "https://jackrhoa.com", slug: "abc" });
 
 		const res = await SELF.fetch("http://localhost/abc", { redirect: "manual" });
 

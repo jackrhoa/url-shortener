@@ -1,53 +1,14 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import worker from "../index";
 import { buildCanonical } from "../../shared/canonical";
 import { bytesToBase64url } from "../../shared/base64url";
 import { sha256Hex } from "../../shared/hash";
+import { setupSigningKey, signedPost, dispatch, expectNoLink } from "./helpers";
 
 let privateKey: CryptoKey;
 
 beforeAll(async () => {
-	const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, [
-		"sign",
-		"verify",
-	])) as CryptoKeyPair;
-	privateKey = pair.privateKey;
-	env.PUBLIC_KEY = bytesToBase64url(await crypto.subtle.exportKey("raw", pair.publicKey));
+	privateKey = await setupSigningKey();
 });
-
-async function signedPost(
-	body: unknown,
-	overrides: { timestamp?: string; signature?: string } = {},
-) {
-	const bodyText = JSON.stringify(body);
-	const timestamp = overrides.timestamp ?? Math.floor(Date.now() / 1000).toString();
-
-	const bodyHash = await sha256Hex(bodyText);
-	const canonical = buildCanonical(timestamp, "POST", "/", bodyHash);
-	const signature =
-		overrides.signature ??
-		bytesToBase64url(
-			await crypto.subtle.sign("Ed25519", privateKey, new TextEncoder().encode(canonical)),
-		);
-
-	return dispatch("http://localhost/", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			"X-Timestamp": timestamp,
-			"X-Signature": signature,
-		},
-		body: bodyText,
-	});
-}
-
-async function dispatch(url: string, init?: RequestInit): Promise<Response> {
-	const ctx = createExecutionContext();
-	const res = await worker.fetch(new Request(url, init), env, ctx);
-	await waitOnExecutionContext(ctx);
-	return res;
-}
 
 describe("POST /", () => {
 	it("stores the link and makes it redirect", async () => {
@@ -55,7 +16,6 @@ describe("POST /", () => {
 
 		expect(res.status).toBe(200);
 		expect(await res.text()).toBe("Successfully added url!");
-		expect(await env.LINKS.get("blog")).toBe("https://jackrhoa.com/blog");
 
 		const redirect = await dispatch("http://localhost/blog", { redirect: "manual" });
 		expect(redirect.status).toBe(302);
@@ -69,7 +29,7 @@ describe("POST /", () => {
 		});
 
 		expect(res.status).toBe(401);
-		expect(await env.LINKS.get("nope")).toBeNull();
+		await expectNoLink("nope");
 	});
 
 	it("rejects a tampered body", async () => {
@@ -87,7 +47,7 @@ describe("POST /", () => {
 		});
 
 		expect(res.status).toBe(401);
-		expect(await env.LINKS.get("tampered")).toBeNull();
+		await expectNoLink("tampered");
 	});
 
 	it("rejects a signature made by a different key", async () => {
@@ -110,7 +70,7 @@ describe("POST /", () => {
 		});
 
 		expect(res.status).toBe(401);
-		expect(await env.LINKS.get("wrongkey")).toBeNull();
+		await expectNoLink("wrongkey");
 	});
 
 	it("rejects a stale timestamp", async () => {
@@ -121,6 +81,6 @@ describe("POST /", () => {
 		);
 
 		expect(res.status).toBe(401);
-		expect(await env.LINKS.get("stale")).toBeNull();
+		await expectNoLink("stale");
 	});
 })
