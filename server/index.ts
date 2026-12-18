@@ -45,11 +45,11 @@ export default {
 						console.log("Slug " + slug);
 						if (slug.trim().length === 0)
 							return new Response("Slug missing", { status: 404 });
-						const kvalue = await env.LINKS.get(slug);
-						if (kvalue === null) {
+						const { metadata } = await env.LINKS.getWithMetadata<{ url: string }>(slug);
+						if (!metadata?.url) {
 							return new Response("Invalid slug: '" + slug + "'", { status: 404 });
 						}
-							return new Response(null, { status: 302, headers: { Location: kvalue } });
+							return new Response(null, { status: 302, headers: { Location: metadata.url } });
 				}
 
 
@@ -82,7 +82,7 @@ export default {
 					return new Response("Invalid request");
 				}
 				if (body.slug) {
-					await env.LINKS.put(body.slug, body.url);
+					await env.LINKS.put(body.slug, "", { metadata: { url: body.url } });
 					return new Response("Successfully added url!");
 				}
 			}
