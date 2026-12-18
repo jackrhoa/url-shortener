@@ -26,7 +26,7 @@ const timestamp = Math.floor(Date.now() / 1000).toString();
 
 switch (command) {
 	case "add": {
-		if (positionals.length >= 3) {
+		if (positionals.length == 3) {
 			const url = positionals[1];
 			const slug = positionals[2];
 
@@ -43,8 +43,9 @@ switch (command) {
 				process.exit(1);
 			}
 			console.log("Successfully added url");
+		} else {
+			console.error("Format should be add <url> <slug>");
 		}
-		console.error("Format should be add <url> <slug>");
 		break;
 	}
 	case "list": {
